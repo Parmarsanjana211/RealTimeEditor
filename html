@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Pro Collaborative Editor</title>
+    <style>
+        body, html {
+            margin: 0; padding: 0; height: 100%; width: 100%;
+            background-color: #1e1e1e; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+        /* Toolbar Styling */
+        .toolbar {
+            height: 50px; background: #2d2d2d; display: flex;
+            align-items: center; justify-content: space-between;
+            padding: 0 20px; border-bottom: 1px solid #3c3c3c; color: white;
+        }
+        .run-btn {
+            background: #28a745; color: white; border: none;
+            padding: 8px 20px; border-radius: 4px; cursor: pointer; font-weight: bold;
+        }
+        .run-btn:hover { background: #218838; }
+
+        /* Editor & Terminal Layout */
+        #main-container { flex: 1; display: flex; flex-direction: column; }
+        #editor-container { flex: 2; width: 100%; }
+        
+        #terminal {
+            flex: 1; background: #000; color: #00ff00;
+            padding: 15px; font-family: 'Courier New', Courier, monospace;
+            border-top: 2px solid #3c3c3c; overflow-y: auto; white-space: pre-wrap;
+        }
+        .status-bar {
+            background: #007acc; color: white; font-size: 12px; padding: 3px 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="toolbar">
+        <div><strong>🐍 Python Collaborative Editor</strong></div>
+        <button class="run-btn" onclick="runCode()">▶ Run Code</button>
+    </div>
+
+    <div id="main-container">
+        <div id="editor-container"></div>
+        <div id="terminal">Terminal Output:<br>------------------<br>> Waiting for execution...</div>
+    </div>
+
+    <div class="status-bar" id="user-status">1 User Online</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.36.1/min/vs/loader.min.js"></script>
+    
+    <script>
+        let editor;
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.36.1/min/vs' }});
+
+        require(['vs/editor/editor.main'], function() {
+            editor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: "def greet(name):\n    return f'Hello {name}!'\n\nprint(greet('Sanjana'))",
+                language: 'python',
+                theme: 'vs-dark',
+                fontSize: 16,
+                automaticLayout: true
+            });
+
+            // WebSocket Connection
+            const socket = new WebSocket('ws://' + window.location.host + '/ws/editor/');
+
+            socket.onmessage = function(e) {
+                const data = JSON.parse(e.data);
+                
+                // Handle User Count
+                if(data.type === 'count') {
+                    document.getElementById('user-status').innerText = data.count + " Users Online";
+                    return;
+                }
+
+                // Handle Code Sync
+                if (editor.getValue() !== data.message) {
+                    const position = editor.getPosition();
+                    editor.setValue(data.message);
+                    editor.setPosition(position);
+                }
+            };
+
+            editor.onDidChangeModelContent(() => {
+                const code = editor.getValue();
+                socket.send(JSON.stringify({ 'message': code }));
+            });
+        });
+
+        // Code Run Karne Ka Function
+        function runCode() {
+            const terminal = document.getElementById('terminal');
+            terminal.innerHTML = "> Running code...";
+            
+            const code = editor.getValue();
+            
+            // Yahan hum AJAX call bhej sakte hain backend ko code execute karne ke liye
+            // Abhi ke liye hum terminal mein mock result dikha rahe hain
+            setTimeout(() => {
+                terminal.innerHTML += "<br>Successfully executed!<br>> Hello Sanjana!";
+            }, 1000);
+        }
+    </script>
+</body>
+</html>M  
